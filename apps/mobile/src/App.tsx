@@ -9,6 +9,7 @@ import Layout from './components/Layout';
 import Dashboard from './pages/dashboard/Dashboard';
 import WordList from './pages/words/WordList';
 import Settings from './pages/settings/Settings';
+import Analytics from './pages/analytics/Analytics';
 
 function ProtectedRoute({ children }: { children: React.ReactNode }): React.JSX.Element {
   const { isAuthenticated, isLoading } = useAuth();
@@ -45,6 +46,7 @@ function App(): React.JSX.Element {
           >
             <Route index element={<Navigate to="/dashboard" replace />} />
             <Route path="dashboard" element={<Dashboard />} />
+            <Route path="analytics" element={<Analytics />} />
             <Route path="words" element={<WordList />} />
             <Route path="settings" element={<Settings />} />
           </Route>
