@@ -1,0 +1,175 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserStatus {
+  ACTIVE
+  SUSPENDED
+  PENDING_DELETION
+}
+
+enum UserRole {
+  USER
+  ADMIN
+}
+
+enum EnrollmentStatus {
+  NOT_ENROLLED
+  ENROLLING
+  ENROLLED
+}
+
+enum WordCategory {
+  DISCIPLINE
+  AFFIRMATION
+  INSTRUCTION
+  OTHER
+}
+
+enum RollupPeriod {
+  HOURLY
+  DAILY
+  WEEKLY
+  MONTHLY
+}
+
+model Household {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name      String
+  inviteCode String? @unique @map("invite_code")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+  users     User[]
+
+  @@map("households")
+}
+
+model User {
+  id               String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  email            String     @unique
+  passwordHash     String?    @map("password_hash")
+  name             String
+  oauthProvider    String?    @map("oauth_provider")
+  oauthProviderId  String?    @map("oauth_provider_id")
+  role             UserRole   @default(USER)
+  status           UserStatus @default(ACTIVE)
+  settings         Json       @default("{}")
+  householdId      String     @map("household_id") @db.Uuid
+  household        Household  @relation(fields: [householdId], references: [id])
+  devices          Device[]
+  wordConfigs      WordConfig[]
+  wordEvents       WordEvent[]
+  analyticsRollups AnalyticsRollup[]
+  auditLogs        AuditLog[]
+  refreshTokens    RefreshToken[]
+  createdAt        DateTime   @default(now()) @map("created_at")
+  updatedAt        DateTime   @updatedAt @map("updated_at")
+
+  @@unique([oauthProvider, oauthProviderId])
+  @@index([householdId])
+  @@map("users")
+}
+
+model RefreshToken {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tokenHash   String   @unique @map("token_hash")
+  family      String   @db.Uuid
+  userId      String   @map("user_id") @db.Uuid
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt   DateTime @map("expires_at")
+  revokedAt   DateTime? @map("revoked_at")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  @@index([userId])
+  @@index([family])
+  @@map("refresh_tokens")
+}
+
+model Device {
+  id               String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId           String           @map("user_id") @db.Uuid
+  user             User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name             String
+  platform         String           @default("android")
+  enrollmentStatus EnrollmentStatus @default(NOT_ENROLLED) @map("enrollment_status")
+  enrollmentSamples Int             @default(0) @map("enrollment_samples")
+  lastEnrolledAt   DateTime?        @map("last_enrolled_at")
+  lastSyncAt       DateTime?        @map("last_sync_at")
+  registeredAt     DateTime         @default(now()) @map("registered_at")
+  deregisteredAt   DateTime?        @map("deregistered_at")
+  wordEvents       WordEvent[]
+
+  @@index([userId])
+  @@map("devices")
+}
+
+model WordConfig {
+  id        String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId    String       @map("user_id") @db.Uuid
+  user      User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  word      String
+  phrase    String?
+  category  WordCategory @default(OTHER)
+  isActive  Boolean      @default(true) @map("is_active")
+  wordEvents WordEvent[]
+  rollups   AnalyticsRollup[]
+  createdAt DateTime     @default(now()) @map("created_at")
+  updatedAt DateTime     @updatedAt @map("updated_at")
+  deletedAt DateTime?    @map("deleted_at")
+
+  // TODO: add partial unique index via raw migration: UNIQUE (user_id, word) WHERE deleted_at IS NULL
+
+  @@map("word_configs")
+}
+
+model WordEvent {
+  id           String     @id @db.Uuid  // UUIDv7 — client-generated
+  userId       String     @map("user_id") @db.Uuid
+  user         User       @relation(fields: [userId], references: [id])
+  deviceId     String     @map("device_id") @db.Uuid
+  device       Device     @relation(fields: [deviceId], references: [id])
+  wordConfigId String     @map("word_config_id") @db.Uuid
+  wordConfig   WordConfig @relation(fields: [wordConfigId], references: [id])
+  confidence   Float
+  detectedAt   DateTime   @map("detected_at")
+  receivedAt   DateTime   @default(now()) @map("received_at")
+
+  @@index([userId, wordConfigId, detectedAt])
+  @@index([wordConfigId])
+  @@map("word_events")
+}
+
+model AnalyticsRollup {
+  id           String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId       String       @map("user_id") @db.Uuid
+  user         User         @relation(fields: [userId], references: [id])
+  wordConfigId String?      @map("word_config_id") @db.Uuid
+  wordConfig   WordConfig?  @relation(fields: [wordConfigId], references: [id])
+  period       RollupPeriod
+  periodStart  DateTime     @map("period_start")
+  count        Int          @default(0)
+  avgConfidence Float       @default(0) @map("avg_confidence")
+  createdAt    DateTime     @default(now()) @map("created_at")
+  updatedAt    DateTime     @updatedAt @map("updated_at")
+
+  @@unique([userId, wordConfigId, period, periodStart])
+  @@index([userId, period, periodStart])
+  @@map("analytics_rollups")
+}
+
+model AuditLog {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  adminId   String   @map("admin_id") @db.Uuid
+  admin     User     @relation(fields: [adminId], references: [id])
+  action    String
+  metadata  Json     @default("{}")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([adminId])
+  @@map("audit_logs")
+}
