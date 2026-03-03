@@ -18,6 +18,9 @@ async function bootstrap(): Promise<void> {
   // Security
   app.use(helmet());
 
+  // Global body size limit
+  app.use(express.json({ limit: '100kb' }));
+
   // 1MB body limit for event ingest endpoint
   app.use('/api/v1/events/ingest', express.json({ limit: '1mb' }));
 
@@ -42,16 +45,19 @@ async function bootstrap(): Promise<void> {
     }),
   );
 
-  // Swagger
-  const config = new DocumentBuilder()
-    .setTitle('Naysmith API')
-    .setDescription('Privacy-first parenting word tracker API')
-    .setVersion('1.0')
-    .addBearerAuth()
-    .build();
-  const document = SwaggerModule.createDocument(app, config);
-  SwaggerModule.setup('api/docs', app, document);
+  // Swagger (non-production only)
+  if (configService.get<string>('NODE_ENV') !== 'production') {
+    const swaggerConfig = new DocumentBuilder()
+      .setTitle('Naysmith API')
+      .setDescription('Privacy-first parenting word tracker API')
+      .setVersion('1.0')
+      .addBearerAuth()
+      .build();
+    const document = SwaggerModule.createDocument(app, swaggerConfig);
+    SwaggerModule.setup('api/docs', app, document);
+  }
 
+  app.enableShutdownHooks();
   await app.listen(port);
 }
 

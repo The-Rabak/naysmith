@@ -1,79 +1,28 @@
 import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { apiFetch } from '../../services/auth.service';
 import DateRangePicker, { type DateRange } from '../../components/DateRangePicker';
 import TrendChart, { type TrendPoint } from '../../components/TrendChart';
 import WordBreakdown, { type WordBreakdownItem } from '../../components/WordBreakdown';
 import TimeOfDayChart, { type TimeOfDayPoint } from '../../components/TimeOfDayChart';
-
-const API_BASE = import.meta.env.VITE_API_URL ?? 'http://localhost:3000';
-
-// ── Types ────────────────────────────────────────────────────────────────────
-
-interface AnalyticsSummary {
-  todayCount: number;
-  yesterdayCount: number;
-  weeklyAverage: number;
-  trend: number;
-}
+import {
+  fetchSummary as fetchSummaryApi,
+  fetchTrend as fetchTrendApi,
+  fetchWordBreakdown,
+  fetchTimeOfDay as fetchTimeOfDayApi,
+  type AnalyticsSummary,
+} from '../../services/analytics.service';
 
 // ── Date helpers ─────────────────────────────────────────────────────────────
 
-function rangeToFromDate(range: DateRange): string {
+function rangeToFromDate(range: DateRange): Date {
   const days = range === '7d' ? 7 : range === '30d' ? 30 : 90;
   const d = new Date();
   d.setDate(d.getDate() - days);
-  return d.toISOString().slice(0, 10);
+  return d;
 }
 
-function todayISO(): string {
-  return new Date().toISOString().slice(0, 10);
-}
-
-// ── API fetchers ─────────────────────────────────────────────────────────────
-
-async function fetchSummary(): Promise<AnalyticsSummary | null> {
-  try {
-    const res = await apiFetch(`${API_BASE}/api/v1/analytics/summary`);
-    if (!res.ok) return null;
-    return res.json() as Promise<AnalyticsSummary>;
-  } catch {
-    return null;
-  }
-}
-
-async function fetchTrend(from: string, to: string): Promise<TrendPoint[]> {
-  try {
-    const res = await apiFetch(
-      `${API_BASE}/api/v1/analytics/trend?from=${from}&to=${to}&granularity=daily`,
-    );
-    if (!res.ok) return [];
-    return res.json() as Promise<TrendPoint[]>;
-  } catch {
-    return [];
-  }
-}
-
-async function fetchWords(from: string, to: string): Promise<WordBreakdownItem[]> {
-  try {
-    const res = await apiFetch(`${API_BASE}/api/v1/analytics/words?from=${from}&to=${to}`);
-    if (!res.ok) return [];
-    return res.json() as Promise<WordBreakdownItem[]>;
-  } catch {
-    return [];
-  }
-}
-
-async function fetchTimeOfDay(from: string, to: string): Promise<TimeOfDayPoint[]> {
-  try {
-    const res = await apiFetch(
-      `${API_BASE}/api/v1/analytics/time-of-day?from=${from}&to=${to}`,
-    );
-    if (!res.ok) return [];
-    return res.json() as Promise<TimeOfDayPoint[]>;
-  } catch {
-    return [];
-  }
+function todayDate(): Date {
+  return new Date();
 }
 
 // ── Skeleton ─────────────────────────────────────────────────────────────────
@@ -180,34 +129,28 @@ export default function Analytics(): React.JSX.Element {
   const [range, setRange] = useState<DateRange>('7d');
 
   const from = rangeToFromDate(range);
-  const to = todayISO();
+  const to = todayDate();
+  const fromISO = from.toISOString().slice(0, 10);
+  const toISO = to.toISOString().slice(0, 10);
 
   const { data: summary, isLoading: summaryLoading } = useQuery({
     queryKey: ['analytics', 'summary'],
-    queryFn: fetchSummary,
-    retry: 1,
-    staleTime: 30_000,
+    queryFn: () => fetchSummaryApi().catch(() => null),
   });
 
   const { data: trend, isLoading: trendLoading } = useQuery({
-    queryKey: ['analytics', 'trend', from, to],
-    queryFn: () => fetchTrend(from, to),
-    retry: 1,
-    staleTime: 5 * 60 * 1000,
+    queryKey: ['analytics', 'trend', fromISO, toISO],
+    queryFn: () => fetchTrendApi(from, to, 'daily').catch(() => [] as TrendPoint[]),
   });
 
   const { data: words, isLoading: wordsLoading } = useQuery({
-    queryKey: ['analytics', 'words', from, to],
-    queryFn: () => fetchWords(from, to),
-    retry: 1,
-    staleTime: 5 * 60 * 1000,
+    queryKey: ['analytics', 'words', fromISO, toISO],
+    queryFn: () => fetchWordBreakdown(from, to).catch(() => [] as WordBreakdownItem[]),
   });
 
   const { data: timeOfDay, isLoading: timeOfDayLoading } = useQuery({
-    queryKey: ['analytics', 'time-of-day', from, to],
-    queryFn: () => fetchTimeOfDay(from, to),
-    retry: 1,
-    staleTime: 5 * 60 * 1000,
+    queryKey: ['analytics', 'time-of-day', fromISO, toISO],
+    queryFn: () => fetchTimeOfDayApi(from, to).catch(() => [] as TimeOfDayPoint[]),
   });
 
   return (

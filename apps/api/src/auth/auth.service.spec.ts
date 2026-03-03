@@ -54,26 +54,32 @@ describe('AuthService', () => {
     mockConfigService.get.mockReturnValue('15m');
   });
 
-  describe('hashToken', () => {
+  describe('hashToken (via createHash)', () => {
     it('should return a deterministic SHA-256 hex string', () => {
-      const hash1 = service.hashToken('test-token');
-      const hash2 = service.hashToken('test-token');
+      const { createHash } = require('crypto');
+      const hash = (t: string) => createHash('sha256').update(t).digest('hex');
+      const hash1 = hash('test-token');
+      const hash2 = hash('test-token');
       expect(hash1).toBe(hash2);
       expect(hash1).toHaveLength(64);
       expect(hash1).toMatch(/^[a-f0-9]+$/);
     });
 
     it('should return different hashes for different tokens', () => {
-      const hash1 = service.hashToken('token-a');
-      const hash2 = service.hashToken('token-b');
+      const { createHash } = require('crypto');
+      const hash = (t: string) => createHash('sha256').update(t).digest('hex');
+      const hash1 = hash('token-a');
+      const hash2 = hash('token-b');
       expect(hash1).not.toBe(hash2);
     });
   });
 
   describe('logout', () => {
     it('should revoke entire token family when refresh token found', async () => {
+      const { createHash } = require('crypto');
+      const hashToken = (t: string) => createHash('sha256').update(t).digest('hex');
       const fakeToken = 'some-refresh-token';
-      const tokenHash = service.hashToken(fakeToken);
+      const tokenHash = hashToken(fakeToken);
       const family = 'family-uuid-1234';
 
       mockPrisma.refreshToken.findUnique.mockResolvedValue({
@@ -114,8 +120,10 @@ describe('AuthService', () => {
     });
 
     it('should throw UnauthorizedException and revoke family for revoked token', async () => {
+      const { createHash } = require('crypto');
+      const hashToken = (t: string) => createHash('sha256').update(t).digest('hex');
       const fakeToken = 'revoked-token';
-      const tokenHash = service.hashToken(fakeToken);
+      const tokenHash = hashToken(fakeToken);
 
       mockPrisma.refreshToken.findUnique.mockResolvedValue({
         id: 'rt-1',

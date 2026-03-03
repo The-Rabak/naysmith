@@ -51,16 +51,16 @@ export class AnalyticsService {
   }
 
   async getTimeOfDay(userId: string, from: Date, to: Date) {
-    const events = await this.prisma.wordEvent.findMany({
-      where: { userId, detectedAt: { gte: from, lte: to } },
-      select: { detectedAt: true },
-    });
-
-    const buckets = new Array(24).fill(0) as number[];
-    for (const e of events) {
-      const hour = e.detectedAt.getHours();
-      buckets[hour] = (buckets[hour] ?? 0) + 1;
-    }
-    return buckets.map((count, hour) => ({ hour, count }));
+    const rows = await this.prisma.$queryRaw<{ hour: number; count: bigint }[]>`
+      SELECT EXTRACT(HOUR FROM detected_at)::int AS hour, COUNT(*) AS count
+      FROM word_events
+      WHERE user_id = ${userId}::uuid
+        AND detected_at >= ${from}
+        AND detected_at <= ${to}
+      GROUP BY 1
+      ORDER BY 1
+    `;
+    const map = new Map(rows.map(r => [r.hour, Number(r.count)]));
+    return Array.from({ length: 24 }, (_, h) => ({ hour: h, count: map.get(h) ?? 0 }));
   }
 }

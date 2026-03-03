@@ -1,10 +1,11 @@
-import { Body, Controller, Get, Param, Post, Version } from '@nestjs/common';
-import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Version } from '@nestjs/common';
+import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { HouseholdsService } from './households.service';
 import { JoinHouseholdDto } from './dto/join-household.dto';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import type { JwtPayload } from '../auth/strategies/jwt.strategy';
 
+@ApiBearerAuth()
 @ApiTags('households')
 @Controller('households')
 export class HouseholdsController {
@@ -34,7 +35,7 @@ export class HouseholdsController {
   @Get(':id/members')
   @Version('1')
   @ApiOperation({ summary: 'List members of a specific household' })
-  getHouseholdMembers(@Param('id') id: string, @CurrentUser() user: JwtPayload) {
+  getHouseholdMembers(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() user: JwtPayload) {
     return this.householdsService.getHouseholdMembers(id, user.sub);
   }
 }

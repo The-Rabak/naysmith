@@ -2,17 +2,17 @@ import React from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { apiFetch } from '../../services/auth.service';
 import TodayCount from '../../components/TodayCount';
-import TrendSparkline from '../../components/TrendSparkline';
+
 import QuickStats from '../../components/QuickStats';
 import StatusBadge from '../../components/StatusBadge';
 
 const API_BASE = import.meta.env.VITE_API_URL ?? 'http://localhost:3000';
 
 interface AnalyticsSummary {
-  today: number;
-  yesterday: number;
-  weeklyAvg: number;
-  trend: { date: string; count: number }[];
+  todayCount: number;
+  yesterdayCount: number;
+  weeklyAverage: number;
+  trend: number;
 }
 
 async function fetchAnalyticsSummary(): Promise<AnalyticsSummary | null> {
@@ -75,8 +75,8 @@ export default function Dashboard(): React.JSX.Element {
   });
 
   const vsYesterday =
-    data && data.yesterday > 0
-      ? Math.round(((data.today - data.yesterday) / data.yesterday) * 100)
+    data && data.yesterdayCount > 0
+      ? Math.round(((data.todayCount - data.yesterdayCount) / data.yesterdayCount) * 100)
       : 0;
 
   return (
@@ -94,9 +94,14 @@ export default function Dashboard(): React.JSX.Element {
 
       {!isLoading && data && (
         <>
-          <TodayCount count={data.today} />
-          {data.trend.length > 0 && <TrendSparkline data={data.trend} />}
-          <QuickStats vsYesterday={vsYesterday} weeklyAvg={data.weeklyAvg} />
+          <TodayCount count={data.todayCount} />
+          <div style={{ padding: '12px 16px', background: '#f8fafc', borderRadius: '12px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <span style={{ fontSize: '0.875rem', color: '#64748b' }}>Today vs yesterday:</span>
+            <span style={{ fontSize: '1rem', fontWeight: 600, color: data.trend > 0 ? '#ef4444' : data.trend < 0 ? '#22c55e' : '#64748b' }}>
+              {data.trend > 0 ? `+${data.trend}` : data.trend === 0 ? 'Same' : `${data.trend}`}
+            </span>
+          </div>
+          <QuickStats vsYesterday={vsYesterday} weeklyAvg={data.weeklyAverage} />
         </>
       )}
     </div>

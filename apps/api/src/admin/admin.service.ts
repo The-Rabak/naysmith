@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { ForbiddenException, Injectable } from '@nestjs/common';
 import { UserStatus } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import type { JwtPayload } from '../auth/strategies/jwt.strategy';
@@ -22,6 +22,10 @@ export class AdminService {
   }
 
   async updateUserStatus(id: string, status: UserStatus, currentUser: JwtPayload) {
+    if (id === currentUser.sub) {
+      throw new ForbiddenException('Cannot change your own status');
+    }
+
     const user = await this.prisma.user.update({
       where: { id },
       data: { status },

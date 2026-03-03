@@ -46,7 +46,7 @@ export class AuthService {
       });
     });
 
-    return this.generateTokenPair(user.id, user.email, user.role);
+    return this.generateTokenPair(user.id, user.email, user.role, user.name);
   }
 
   async login(dto: LoginDto): Promise<AuthResponseDto> {
@@ -58,7 +58,7 @@ export class AuthService {
 
     if (user.status !== 'ACTIVE') throw new UnauthorizedException('Account suspended');
 
-    return this.generateTokenPair(user.id, user.email, user.role);
+    return this.generateTokenPair(user.id, user.email, user.role, user.name);
   }
 
   async refresh(refreshToken: string): Promise<AuthResponseDto> {
@@ -83,7 +83,7 @@ export class AuthService {
     });
 
     const user = await this.prisma.user.findUniqueOrThrow({ where: { id: stored.userId } });
-    return this.generateTokenPair(user.id, user.email, user.role, stored.family);
+    return this.generateTokenPair(user.id, user.email, user.role, user.name, stored.family);
   }
 
   async oauthGoogle(idToken: string): Promise<AuthResponseDto> {
@@ -116,7 +116,7 @@ export class AuthService {
       });
     }
 
-    return this.generateTokenPair(user.id, user.email, user.role);
+    return this.generateTokenPair(user.id, user.email, user.role, user.name);
   }
 
   async logout(refreshToken: string): Promise<void> {
@@ -134,6 +134,7 @@ export class AuthService {
     userId: string,
     email: string,
     role: string,
+    name: string,
     existingFamily?: string,
   ): Promise<AuthResponseDto> {
     const payload: JwtPayload = { sub: userId, email, role };
@@ -150,16 +151,14 @@ export class AuthService {
       data: { tokenHash, family, userId, expiresAt },
     });
 
-    const user = await this.prisma.user.findUniqueOrThrow({ where: { id: userId } });
-
     return {
       accessToken,
       refreshToken: rawRefreshToken,
-      user: { id: user.id, email: user.email, name: user.name, role: user.role },
+      user: { id: userId, email, name, role },
     };
   }
 
-  hashToken(token: string): string {
+  private hashToken(token: string): string {
     return createHash('sha256').update(token).digest('hex');
   }
 }

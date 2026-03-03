@@ -12,7 +12,7 @@ export class AdminGuard implements CanActivate {
       context.getHandler(),
       context.getClass(),
     ]);
-    if (!requiredRoles?.length) return true;
+    if (!requiredRoles?.length) throw new ForbiddenException('No roles configured — access denied by default');
     const request = context.switchToHttp().getRequest<{ user: JwtPayload }>();
     if (!requiredRoles.includes(request.user.role)) {
       throw new ForbiddenException('Admin access required');

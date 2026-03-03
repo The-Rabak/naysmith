@@ -1,4 +1,4 @@
-import { IsOptional, IsString, MaxLength } from 'class-validator';
+import { IsObject, IsOptional, IsString, MaxLength } from 'class-validator';
 import { ApiPropertyOptional } from '@nestjs/swagger';
 
 export class UpdateUserDto {
@@ -10,5 +10,6 @@ export class UpdateUserDto {
 
   @ApiPropertyOptional({ description: 'Arbitrary user settings (JSON object)' })
   @IsOptional()
+  @IsObject()
   settings?: Record<string, unknown>;
 }

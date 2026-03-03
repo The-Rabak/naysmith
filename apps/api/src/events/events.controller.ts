@@ -6,13 +6,14 @@ import {
   HttpCode,
   HttpStatus,
 } from '@nestjs/common';
-import { ApiTags, ApiOperation } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiTags, ApiOperation } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { EventsService } from './events.service';
 import { IngestEventsBatchDto } from './dto/ingest-events.dto';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import type { JwtPayload } from '../auth/strategies/jwt.strategy';
 
+@ApiBearerAuth()
 @ApiTags('events')
 @Controller('events')
 export class EventsController {

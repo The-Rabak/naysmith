@@ -1,7 +1,6 @@
 import { Preferences } from '@capacitor/preferences';
 import type { AuthResponse, User } from '../types/auth.types';
-
-const API_BASE = import.meta.env.VITE_API_URL ?? 'http://localhost:3000';
+import { API_BASE } from '../config';
 
 const KEYS = {
   ACCESS_TOKEN: 'access_token',
@@ -45,6 +44,15 @@ export async function clearStoredTokens(): Promise<void> {
   ]);
 }
 
+let refreshPromise: Promise<boolean> | null = null;
+
+function refreshWithMutex(): Promise<boolean> {
+  if (!refreshPromise) {
+    refreshPromise = tryRefreshToken().finally(() => { refreshPromise = null; });
+  }
+  return refreshPromise;
+}
+
 export async function tryRefreshToken(): Promise<boolean> {
   const refreshToken = await getStoredRefreshToken();
   if (!refreshToken) return false;
@@ -80,7 +88,7 @@ export async function apiFetch(url: string, options: RequestInit = {}): Promise<
   let res = await fetch(url, { ...options, headers });
 
   if (res.status === 401) {
-    const refreshed = await tryRefreshToken();
+    const refreshed = await refreshWithMutex();
     if (refreshed) {
       const newToken = await getStoredAccessToken();
       res = await fetch(url, {

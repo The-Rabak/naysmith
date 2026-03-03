@@ -27,14 +27,12 @@ import { QUEUES } from './queue.constants';
         removeOnFail: { count: 500 },
       },
     }),
-    BullBoardModule.forRoot({
-      route: '/admin/queues',
-      adapter: ExpressAdapter,
-    }),
-    BullBoardModule.forFeature({
-      name: QUEUES.WORD_EVENTS,
-      adapter: BullMQAdapter,
-    }),
+    ...(process.env.NODE_ENV !== 'production'
+      ? [
+          BullBoardModule.forRoot({ route: '/admin/queues', adapter: ExpressAdapter }),
+          BullBoardModule.forFeature({ name: QUEUES.WORD_EVENTS, adapter: BullMQAdapter }),
+        ]
+      : []),
   ],
   providers: [WordEventProcessor],
   exports: [BullModule],

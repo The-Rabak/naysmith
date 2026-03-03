@@ -124,6 +124,7 @@ model WordConfig {
 
   // TODO: add partial unique index via raw migration: UNIQUE (user_id, word) WHERE deleted_at IS NULL
 
+  @@index([userId, deletedAt])
   @@map("word_configs")
 }
 
@@ -140,6 +141,7 @@ model WordEvent {
   receivedAt   DateTime   @default(now()) @map("received_at")
 
   @@index([userId, wordConfigId, detectedAt])
+  @@index([userId, detectedAt])
   @@index([wordConfigId])
   @@map("word_events")
 }
