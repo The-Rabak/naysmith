@@ -1,0 +1,66 @@
+import { Injectable } from '@nestjs/common';
+import { PrismaService } from '../prisma/prisma.service';
+
+@Injectable()
+export class AnalyticsService {
+  constructor(private readonly prisma: PrismaService) {}
+
+  async getSummary(userId: string) {
+    const todayStart = new Date();
+    todayStart.setHours(0, 0, 0, 0);
+    const yesterdayStart = new Date(todayStart);
+    yesterdayStart.setDate(yesterdayStart.getDate() - 1);
+    const weekAgo = new Date(todayStart);
+    weekAgo.setDate(weekAgo.getDate() - 7);
+
+    const [todayCount, yesterdayCount, weekEvents] = await Promise.all([
+      this.prisma.wordEvent.count({ where: { userId, detectedAt: { gte: todayStart } } }),
+      this.prisma.wordEvent.count({ where: { userId, detectedAt: { gte: yesterdayStart, lt: todayStart } } }),
+      this.prisma.wordEvent.count({ where: { userId, detectedAt: { gte: weekAgo } } }),
+    ]);
+
+    return {
+      todayCount,
+      yesterdayCount,
+      weeklyAverage: Math.round(weekEvents / 7),
+      trend: todayCount - yesterdayCount,
+    };
+  }
+
+  async getTrend(userId: string, from: Date, to: Date, granularity: 'daily' | 'weekly' | 'monthly') {
+    const period = granularity.toUpperCase() as 'DAILY' | 'WEEKLY' | 'MONTHLY';
+    return this.prisma.analyticsRollup.findMany({
+      where: { userId, wordConfigId: null, period, periodStart: { gte: from, lte: to } },
+      orderBy: { periodStart: 'asc' },
+      select: { periodStart: true, count: true },
+    });
+  }
+
+  async getWordBreakdown(userId: string, from: Date, to: Date) {
+    return this.prisma.analyticsRollup.groupBy({
+      by: ['wordConfigId'],
+      where: {
+        userId,
+        period: 'DAILY',
+        periodStart: { gte: from, lte: to },
+        wordConfigId: { not: null },
+      },
+      _sum: { count: true },
+      orderBy: { _sum: { count: 'desc' } },
+    });
+  }
+
+  async getTimeOfDay(userId: string, from: Date, to: Date) {
+    const events = await this.prisma.wordEvent.findMany({
+      where: { userId, detectedAt: { gte: from, lte: to } },
+      select: { detectedAt: true },
+    });
+
+    const buckets = new Array(24).fill(0) as number[];
+    for (const e of events) {
+      const hour = e.detectedAt.getHours();
+      buckets[hour] = (buckets[hour] ?? 0) + 1;
+    }
+    return buckets.map((count, hour) => ({ hour, count }));
+  }
+}

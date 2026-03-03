@@ -15,6 +15,7 @@ import { DevicesModule } from './devices/devices.module';
 import { WordsModule } from './words/words.module';
 import { AdminModule } from './admin/admin.module';
 import { EventsModule } from './events/events.module';
+import { AnalyticsModule } from './analytics/analytics.module';
 
 @Module({
   imports: [
@@ -32,6 +33,7 @@ import { EventsModule } from './events/events.module';
     WordsModule,
     AdminModule,
     EventsModule,
+    AnalyticsModule,
   ],
   controllers: [AppController],
   providers: [
