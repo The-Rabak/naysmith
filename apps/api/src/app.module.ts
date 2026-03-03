@@ -1,11 +1,14 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
-import { APP_FILTER } from '@nestjs/core';
+import { APP_FILTER, APP_GUARD } from '@nestjs/core';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { PrismaModule } from './prisma/prisma.module';
+import { AuthModule } from './auth/auth.module';
+import { JwtAuthGuard } from './auth/guards/jwt-auth.guard';
 import { PrismaExceptionFilter } from './common/filters/prisma-exception.filter';
 import { configValidationSchema } from './config/config.validation';
+import { QueueModule } from './queue/queue.module';
 
 @Module({
   imports: [
@@ -15,14 +18,14 @@ import { configValidationSchema } from './config/config.validation';
       validationOptions: { allowUnknown: true, abortEarly: false },
     }),
     PrismaModule,
+    AuthModule,
+    QueueModule,
   ],
   controllers: [AppController],
   providers: [
     AppService,
-    {
-      provide: APP_FILTER,
-      useClass: PrismaExceptionFilter,
-    },
+    { provide: APP_FILTER, useClass: PrismaExceptionFilter },
+    { provide: APP_GUARD, useClass: JwtAuthGuard },
   ],
 })
 export class AppModule {}
