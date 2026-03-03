@@ -3,6 +3,7 @@ import { VersioningType, ValidationPipe } from '@nestjs/common';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
 import { ConfigService } from '@nestjs/config';
 import helmet from 'helmet';
+import * as express from 'express';
 import { AppModule } from './app.module';
 
 async function bootstrap(): Promise<void> {
@@ -16,6 +17,9 @@ async function bootstrap(): Promise<void> {
 
   // Security
   app.use(helmet());
+
+  // 1MB body limit for event ingest endpoint
+  app.use('/api/v1/events/ingest', express.json({ limit: '1mb' }));
 
   // CORS
   app.enableCors({
