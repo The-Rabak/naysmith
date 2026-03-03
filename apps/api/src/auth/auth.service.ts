@@ -13,6 +13,7 @@ import type { RegisterDto } from './dto/register.dto';
 import type { LoginDto } from './dto/login.dto';
 import type { AuthResponseDto } from './dto/auth-response.dto';
 import type { JwtPayload } from './strategies/jwt.strategy';
+import { OAuth2Client } from 'google-auth-library';
 
 @Injectable()
 export class AuthService {
@@ -83,6 +84,39 @@ export class AuthService {
 
     const user = await this.prisma.user.findUniqueOrThrow({ where: { id: stored.userId } });
     return this.generateTokenPair(user.id, user.email, user.role, stored.family);
+  }
+
+  async oauthGoogle(idToken: string): Promise<AuthResponseDto> {
+    const clientId = this.configService.getOrThrow<string>('GOOGLE_CLIENT_ID');
+    const client = new OAuth2Client(clientId);
+    const ticket = await client.verifyIdToken({ idToken, audience: clientId });
+    const payload = ticket.getPayload();
+    if (!payload?.email || !payload.sub) throw new UnauthorizedException('Invalid Google token');
+
+    let user = await this.prisma.user.findUnique({ where: { email: payload.email } });
+    if (!user) {
+      user = await this.prisma.$transaction(async (tx) => {
+        const household = await tx.household.create({
+          data: { name: `${payload.name ?? payload.email}'s Family` },
+        });
+        return tx.user.create({
+          data: {
+            email: payload.email!,
+            name: payload.name ?? payload.email!,
+            oauthProvider: 'google',
+            oauthProviderId: payload.sub,
+            householdId: household.id,
+          },
+        });
+      });
+    } else if (!user.oauthProvider) {
+      user = await this.prisma.user.update({
+        where: { id: user.id },
+        data: { oauthProvider: 'google', oauthProviderId: payload.sub },
+      });
+    }
+
+    return this.generateTokenPair(user.id, user.email, user.role);
   }
 
   async logout(refreshToken: string): Promise<void> {

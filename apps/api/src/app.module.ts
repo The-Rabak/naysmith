@@ -9,6 +9,11 @@ import { JwtAuthGuard } from './auth/guards/jwt-auth.guard';
 import { PrismaExceptionFilter } from './common/filters/prisma-exception.filter';
 import { configValidationSchema } from './config/config.validation';
 import { QueueModule } from './queue/queue.module';
+import { UsersModule } from './users/users.module';
+import { HouseholdsModule } from './households/households.module';
+import { DevicesModule } from './devices/devices.module';
+import { WordsModule } from './words/words.module';
+import { AdminModule } from './admin/admin.module';
 
 @Module({
   imports: [
@@ -20,6 +25,11 @@ import { QueueModule } from './queue/queue.module';
     PrismaModule,
     AuthModule,
     QueueModule,
+    UsersModule,
+    HouseholdsModule,
+    DevicesModule,
+    WordsModule,
+    AdminModule,
   ],
   controllers: [AppController],
   providers: [
